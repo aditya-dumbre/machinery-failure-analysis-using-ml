@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PredictMaint</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:      #0a0c0f;
+    --panel:   #111318;
+    --border:  #1e2530;
+    --accent:  #00e5ff;
+    --warn:    #ff4b4b;
+    --ok:      #00e676;
+    --muted:   #3a4455;
+    --text:    #c8d6e5;
+    --dim:     #6b7a8f;
+    --mono:    'Share Tech Mono', monospace;
+    --ui:      'Barlow Condensed', sans-serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: var(--ui); min-height: 100vh;
+  }
+  body::before {
+    content: ''; position: fixed; inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px,
+      rgba(0,229,255,.013) 2px, rgba(0,229,255,.013) 4px);
+    pointer-events: none; z-index: 9999;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 32px; border-bottom: 1px solid var(--border);
+    background: #0a0c0f; position: sticky; top: 0; z-index: 100;
+  }
+  .logo {
+    font-family: var(--mono); font-size: 20px; color: var(--accent);
+    letter-spacing: 2px; display: flex; align-items: center; gap: 10px;
+  }
+  .logo-box {
+    width: 30px; height: 30px; border: 2px solid var(--accent);
+    border-radius: 3px; display: grid; place-items: center; font-size: 13px;
+  }
+  .status-pill {
+    font-family: var(--mono); font-size: 11px; padding: 5px 12px;
+    border-radius: 20px; border: 1px solid var(--muted); color: var(--dim);
+    display: flex; align-items: center; gap: 6px; transition: all .3s;
+  }
+  .status-pill.trained { border-color: var(--ok); color: var(--ok); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); transition: background .3s; }
+  .status-pill.trained .dot { background: var(--ok); box-shadow: 0 0 8px var(--ok); animation: blink 2s infinite; }
+  @keyframes blink { 0%,100%{box-shadow:0 0 6px var(--ok)} 50%{box-shadow:0 0 14px var(--ok)} }
+  main { max-width: 860px; margin: 0 auto; padding: 48px 32px 80px; display: flex; flex-direction: column; gap: 24px; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+  .panel-head {
+    display: flex; align-items: center; gap: 10px;
+    padding: 13px 20px; border-bottom: 1px solid var(--border);
+    background: rgba(0,229,255,.03);
+  }
+  .tag { font-family: var(--mono); font-size: 10px; color: var(--accent); border: 1px solid var(--accent); padding: 1px 6px; border-radius: 2px; opacity: .7; }
+  .panel-head h2 { font-size: 12px; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase; }
+  .panel-body { padding: 22px 20px; }
+  .train-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .path-input {
+    flex: 1; min-width: 200px;
+    background: var(--bg); border: 1px solid var(--border); border-radius: 2px;
+    padding: 10px 12px; color: var(--text); font-family: var(--mono); font-size: 12px;
+    outline: none; transition: border-color .2s;
+  }
+  .path-input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(0,229,255,.08); }
+  .btn {
+    padding: 10px 24px; background: transparent;
+    border: 1px solid var(--accent); color: var(--accent);
+    font-family: var(--ui); font-size: 12px; font-weight: 700;
+    letter-spacing: 2.5px; text-transform: uppercase; cursor: pointer;
+    border-radius: 2px; position: relative; overflow: hidden; transition: color .2s;
+    white-space: nowrap;
+  }
+  .btn::before {
+    content: ''; position: absolute; inset: 0;
+    background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform .2s; z-index: 0;
+  }
+  .btn:hover::before { transform: scaleX(1); }
+  .btn span { position: relative; z-index: 1; }
+  .btn:hover span { color: var(--bg); }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .btn:disabled::before { display: none; }
+  .log {
+    margin-top: 14px; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 2px; padding: 10px 13px; font-family: var(--mono); font-size: 11px;
+    color: var(--dim); max-height: 80px; overflow-y: auto; display: none;
+  }
+  .log.visible { display: block; }
+  .log .l { margin-bottom: 3px; }
+  .log .s { color: var(--ok); }
+  .log .e { color: var(--warn); }
+  .log .i { color: var(--accent); }
+  .result {
+    border: 1px solid var(--border); border-radius: 3px;
+    padding: 24px 20px; text-align: center;
+    background: var(--bg); transition: all .35s;
+    margin-bottom: 20px; display: none;
+  }
+  .result.show { display: block; }
+  .result.ok   { border-color: var(--ok);  background: rgba(0,230,118,.04); }
+  .result.fail { border-color: var(--warn); background: rgba(255,75,75,.04); }
+  .res-label { font-family: var(--mono); font-size: 20px; letter-spacing: 3px; margin-bottom: 10px; }
+  .result.ok   .res-label { color: var(--ok); }
+  .result.fail .res-label { color: var(--warn); }
+  .res-sub { font-size: 12px; color: var(--dim); font-family: var(--mono); margin-bottom: 16px; }
+  .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .bar-lbl { font-family: var(--mono); font-size: 11px; color: var(--dim); width: 60px; text-align: right; }
+  .bar-track { flex: 1; height: 6px; background: var(--muted); border-radius: 3px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 3px; transition: width .6s cubic-bezier(.4,0,.2,1); }
+  .bar-fill.ok   { background: var(--ok); }
+  .bar-fill.fail { background: var(--warn); }
+  .bar-pct { font-family: var(--mono); font-size: 11px; color: var(--text); width: 44px; }
+  .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--dim); }
+  input[type=number], select {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 2px;
+    padding: 10px 11px; color: var(--text); font-family: var(--mono); font-size: 13px;
+    outline: none; transition: border-color .2s; width: 100%;
+  }
+  input[type=number]:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(0,229,255,.08); }
+  select option { background: var(--panel); }
+  .full { grid-column: 1 / -1; }
+  .predict-btn-wrap { margin-top: 18px; }
+  .predict-btn-wrap .btn { width: 100%; padding: 13px; font-size: 13px; }
+  .spin {
+    display: inline-block; width: 12px; height: 12px;
+    border: 2px solid var(--muted); border-top-color: var(--accent);
+    border-radius: 50%; animation: rot .7s linear infinite;
+    vertical-align: middle; margin-right: 5px;
+  }
+  @keyframes rot { to { transform: rotate(360deg); } }
+  ::-webkit-scrollbar { width: 3px; }
+  ::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 2px; }
+  @media (max-width: 600px) {
+    main { padding: 24px 16px 60px; }
+    .field-grid { grid-template-columns: 1fr; }
+    .train-row { flex-direction: column; align-items: stretch; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-box">⚙</div>
+    PREDICTMAINT
+  </div>
+  <div class="status-pill" id="pill">
+    <span class="dot"></span>
+    <span id="pillTxt">NOT TRAINED</span>
+  </div>
+</header>
+
+<main>
+
+  <!-- TRAIN -->
+  <div class="panel">
+    <div class="panel-head">
+      <span class="tag">01</span>
+      <h2>Train Model</h2>
+    </div>
+    <div class="panel-body">
+      <div class="train-row">
+        <input class="path-input" id="csvPath" type="text"
+          placeholder="Dataset path" value="C:\Users\DUMBRE\Downloads\prob1\ai4i2020.csv">
+        <button class="btn" id="trainBtn" onclick="trainModel()">
+          <span>&#9654; Train</span>
+        </button>
+      </div>
+      <div class="log" id="trainLog"></div>
+    </div>
+  </div>
+
+  <!-- PREDICT -->
+  <div class="panel">
+    <div class="panel-head">
+      <span class="tag">02</span>
+      <h2>Live Prediction</h2>
+    </div>
+    <div class="panel-body">
+
+      <div class="result" id="result">
+        <div class="res-label" id="resLabel"></div>
+        <div class="res-sub" id="resSub"></div>
+        <div class="bars">
+          <div class="bar-row">
+            <span class="bar-lbl">OK</span>
+            <div class="bar-track"><div class="bar-fill ok" id="barOk" style="width:0%"></div></div>
+            <span class="bar-pct" id="pctOk"></span>
+          </div>
+          <div class="bar-row">
+            <span class="bar-lbl">FAILURE</span>
+            <div class="bar-track"><div class="bar-fill fail" id="barFail" style="width:0%"></div></div>
+            <span class="bar-pct" id="pctFail"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="field-grid">
+        <div class="field full">
+          <label>Machine Type</label>
+          <select id="mtype">
+            <option value="L">L — Low quality (50%)</option>
+            <option value="M">M — Medium quality (30%)</option>
+            <option value="H">H — High quality (20%)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Air Temperature [K]</label>
+          <input type="number" id="airTemp" value="300.0" step="0.1">
+        </div>
+        <div class="field">
+          <label>Process Temperature [K]</label>
+          <input type="number" id="procTemp" value="310.0" step="0.1">
+        </div>
+        <div class="field">
+          <label>Rotational Speed [rpm]</label>
+          <input type="number" id="rpm" value="1500" step="1">
+        </div>
+        <div class="field">
+          <label>Torque [Nm]</label>
+          <input type="number" id="torque" value="40.0" step="0.1">
+        </div>
+        <div class="field full">
+          <label>Tool Wear [min]</label>
+          <input type="number" id="toolWear" value="50" step="1">
+        </div>
+      </div>
+
+      <div class="predict-btn-wrap">
+        <button class="btn" id="predictBtn" onclick="predict()" disabled>
+          <span>&#11043; Run Prediction</span>
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+</main>
+
+<script>
+function log(msg, type='') {
+  const area = document.getElementById('trainLog');
+  area.classList.add('visible');
+  const d = document.createElement('div');
+  d.className = 'l ' + type;
+  d.textContent = '[' + new Date().toLocaleTimeString() + '] ' + msg;
+  area.appendChild(d);
+  area.scrollTop = area.scrollHeight;
+}
+
+async function trainModel() {
+  const btn = document.getElementById('trainBtn');
+  const path = document.getElementById('csvPath').value.trim();
+  btn.disabled = true;
+  btn.innerHTML = '<span><span class="spin"></span>Training...</span>';
+  log('Starting training pipeline...', 'i');
+  try {
+    const res = await fetch('/train', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ csv_path: path })
+    });
+    const data = await res.json();
+    if (data.error) {
+      log('ERROR: ' + data.error, 'e');
+    } else {
+      const m = data.metrics;
+      log('Done!  Accuracy: ' + m.accuracy + '%  ROC-AUC: ' + m.roc_auc + '  F1: ' + m.f1, 's');
+      setTrained(true);
+    }
+  } catch(e) {
+    log('Request failed: ' + e, 'e');
+  }
+  btn.disabled = false;
+  btn.innerHTML = '<span>&#9654; Train</span>';
+}
+
+async function predict() {
+  const btn = document.getElementById('predictBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span><span class="spin"></span>Predicting...</span>';
+  try {
+    const res = await fetch('/predict', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        type:         document.getElementById('mtype').value,
+        air_temp:     document.getElementById('airTemp').value,
+        process_temp: document.getElementById('procTemp').value,
+        rpm:          document.getElementById('rpm').value,
+        torque:       document.getElementById('torque').value,
+        tool_wear:    document.getElementById('toolWear').value,
+      })
+    });
+    const data = await res.json();
+    if (data.error) { alert(data.error); }
+    else { showResult(data); }
+  } catch(e) { alert('Request failed: ' + e); }
+  btn.disabled = false;
+  btn.innerHTML = '<span>&#11043; Run Prediction</span>';
+}
+
+function showResult(data) {
+  const box = document.getElementById('result');
+  box.className = 'result show ' + (data.prediction === 1 ? 'fail' : 'ok');
+  document.getElementById('resLabel').textContent = data.label;
+  document.getElementById('resSub').textContent = data.prediction === 1
+    ? 'Maintenance action recommended'
+    : 'Operating within normal parameters';
+  document.getElementById('pctOk').textContent   = data.probability_ok + '%';
+  document.getElementById('pctFail').textContent = data.probability_failure + '%';
+  setTimeout(function() {
+    document.getElementById('barOk').style.width   = data.probability_ok + '%';
+    document.getElementById('barFail').style.width = data.probability_failure + '%';
+  }, 50);
+}
+
+function setTrained(trained) {
+  const pill = document.getElementById('pill');
+  document.getElementById('pillTxt').textContent = trained ? 'MODEL READY' : 'NOT TRAINED';
+  pill.className = 'status-pill' + (trained ? ' trained' : '');
+  document.getElementById('predictBtn').disabled = !trained;
+}
+
+(async function() {
+  try {
+    const r = await fetch('/status');
+    const d = await r.json();
+    if (d.trained) setTrained(true);
+  } catch(e) {}
+})();
+</script>
+</body>
+</html>
