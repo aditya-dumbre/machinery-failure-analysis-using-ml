@@ -1,25 +1,71 @@
-# Virtual Environment
+# ==========================================
+# Machinery Failure Analysis ML — .gitignore
+# ==========================================
+
+# Virtual Environments
 venv/
 env/
 ENV/
+env.bak/
+venv.bak/
+.venv/
 
-# Python cache
+# Python Bytecode & Cache
 __pycache__/
 *.py[cod]
 *$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
 
-# Jupyter & IDEs
+# Jupyter Notebook Checkpoints & Cache
 .ipynb_checkpoints/
-.vscode/
-.idea/
+*/.ipynb_checkpoints/*
 
-# Environment variables & secrets
+# Model Artifacts (Ignore temporary models, but KEEP production model.pkl)
+*.joblib
+*.h5
+*.keras
+*.onnx
+!model.pkl
+
+# Environment Variables & Secrets
 .env
 .env.*
+!.env.example
 
-# Vercel output
+# Vercel & Deployment Artifacts
 .vercel/
 
-# OS files
+# Editor & IDE Settings
+.vscode/
+.idea/
+*.sublime-workspace
+*.sublime-project
+
+# OS Generated Files
 .DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
 Thumbs.db
+desktop.ini
+
+# Logs & Temporary Files
+*.log
